@@ -1,5 +1,6 @@
 package com.example.QuickFix.security;
 
+import java.time.Duration;
 import java.util.Date;
 
 import javax.crypto.SecretKey;
@@ -13,6 +14,12 @@ import io.jsonwebtoken.security.Keys;
 
 @Service
 public class JwtService {
+
+    /** Role claim value for tokens that may only complete onboarding. */
+    public static final String PENDING_ROLE = "PENDING";
+
+    /** Pending tokens are short-lived: onboarding should take minutes, not hours. */
+    static final Duration PENDING_TTL = Duration.ofMinutes(15);
 
     private final SecretKey secretKey;
     private final long expiration;
@@ -46,6 +53,25 @@ public class JwtService {
                 .claim("role", role)
                 .issuedAt(now)
                 .expiration(expiryDate)
+                .signWith(secretKey)
+                .compact();
+    }
+
+    /**
+     * Short-lived token for a Google user who has not chosen a role yet.
+     * It carries the PENDING role, which SecurityConfig only lets reach the
+     * onboarding endpoint.
+     */
+    public String generatePendingToken(Long userId, String email) {
+
+        Date now = new Date();
+
+        return Jwts.builder()
+                .subject(String.valueOf(userId))
+                .claim("email", email)
+                .claim("role", PENDING_ROLE)
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + PENDING_TTL.toMillis()))
                 .signWith(secretKey)
                 .compact();
     }

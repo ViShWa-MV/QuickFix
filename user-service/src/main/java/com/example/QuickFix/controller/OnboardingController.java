@@ -6,9 +6,10 @@ import com.example.QuickFix.entity.User;
 import com.example.QuickFix.security.JwtService;
 import com.example.QuickFix.service.UserService;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/users")
@@ -25,25 +26,25 @@ public class OnboardingController {
         this.jwtService = jwtService;
     }
 
+    /**
+     * Sets the role for a new Google user. The caller proves identity with the
+     * pending token issued at sign-in (Authorization: Bearer ...). The user ID
+     * comes from that token, never from the request body.
+     */
     @PostMapping("/onboarding")
     public AuthResponse completeOnboarding(
             Authentication authentication,
             @RequestBody OnboardingRequest request) {
 
-        // Get Google user from OAuth2 session
-        OidcUser oidcUser =
-                (OidcUser) authentication.getPrincipal();
+        // JwtAuthenticationFilter sets the user ID as the principal.
+        // A session login (OidcUser) is not accepted here.
+        if (!(authentication.getPrincipal() instanceof Long userId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Sign in again to continue");
+        }
 
-        // Google's unique user ID
-        String googleId = oidcUser.getSubject();
-
-        // Find corresponding QuickFix user
-        User existingUser =
-                userService.findByGoogleId(googleId);
-
-        // Complete onboarding
         User user = userService.completeOnboarding(
-                existingUser.getId(),
+                userId,
                 request.getRole()
         );
 
