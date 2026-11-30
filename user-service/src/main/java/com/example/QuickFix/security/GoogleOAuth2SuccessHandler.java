@@ -66,8 +66,23 @@ public class GoogleOAuth2SuccessHandler
         );
 
         if (!user.isOnboardingCompleted()) {
+            // No role yet: hand the browser a short-lived pending token via a
+            // one-time code, the same way signed-in users get theirs. The SPA
+            // sends it as a Bearer header, not as a cookie.
+            String pending = jwtService.generatePendingToken(
+                    user.getId(),
+                    user.getEmail()
+            );
+            String code = codeStore.issue(pending);
+
             log.info("New user {} needs onboarding", user.getId());
-            response.sendRedirect(frontendUrl + "/onboarding");
+
+            response.sendRedirect(
+                    UriComponentsBuilder.fromUriString(frontendUrl)
+                            .path("/onboarding")
+                            .queryParam("code", code)
+                            .build()
+                            .toUriString());
             return;
         }
 

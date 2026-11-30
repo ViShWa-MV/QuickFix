@@ -13,6 +13,70 @@ import API_BASE_URL from './api'
 import './App.css'
 
 
+// =========================================================
+// SIGN-IN CODE
+//
+// After Google sign-in the backend redirects to /home?code=… (signed-in
+// user) or /onboarding?code=… (new user). The code is single-use and lasts
+// about a minute. Exchanging it gives a Bearer token, which is stored and
+// sent in the Authorization header. No cookie is needed, so this works
+// across Vercel and Render in every browser.
+// =========================================================
+
+function hasSignInCode() {
+
+  return new URLSearchParams(
+    window.location.search
+  ).has('code')
+}
+
+
+async function consumeSignInCode() {
+
+  const code =
+    new URLSearchParams(window.location.search)
+      .get('code')
+
+  if (!code) {
+    return
+  }
+
+  // Remove the code from the address bar straight away.
+  window.history.replaceState(
+    {},
+    document.title,
+    window.location.pathname
+  )
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/auth/exchange`,
+    {
+      method: 'POST',
+
+      headers: {
+        'Content-Type': 'application/json'
+      },
+
+      body: JSON.stringify({ code })
+    }
+  )
+
+  if (!response.ok) {
+
+    throw new Error(
+      'Your sign-in has expired. Please sign in again.'
+    )
+  }
+
+  const data = await response.json()
+
+  localStorage.setItem(
+    'token',
+    data.token
+  )
+}
+
+
 function App() {
 
   // =========================================================
@@ -24,6 +88,44 @@ function App() {
   const [loading, setLoading] = useState(false)
 
   const [error, setError] = useState(null)
+
+  // The sign-in code (if any) must be exchanged before any page
+  // reads the token, so pages wait until this is true.
+  const [signInReady, setSignInReady] =
+    useState(() => !hasSignInCode())
+
+  const [signInError, setSignInError] =
+    useState(null)
+
+
+  // =========================================================
+  // EXCHANGE SIGN-IN CODE (runs once, if a code is present)
+  // =========================================================
+
+  useEffect(() => {
+
+    if (signInReady) {
+      return
+    }
+
+    consumeSignInCode()
+
+      .catch((err) => {
+
+        console.error(
+          'Sign-in code exchange failed:',
+          err
+        )
+
+        setSignInError(err.message)
+      })
+
+      .finally(() => {
+
+        setSignInReady(true)
+      })
+
+  }, [signInReady])
 
 
   // =========================================================
@@ -54,66 +156,14 @@ function App() {
       return
     }
 
-
-    // =======================================================
-    // CHECK JWT FROM URL
-    // =======================================================
-
-    const params =
-      new URLSearchParams(
-        window.location.search
-      )
-
-
-    const tokenFromUrl =
-      params.get('token')
-
-
-    console.log(
-      'Token from URL:',
-      tokenFromUrl
-    )
-
-
-    // =======================================================
-    // STORE JWT
-    // =======================================================
-
-    if (tokenFromUrl) {
-
-      localStorage.setItem(
-        'token',
-        tokenFromUrl
-      )
-
-
-      console.log(
-        'JWT stored in localStorage'
-      )
-
-
-      /*
-       * Remove the token from the URL.
-       *
-       * Example:
-       *
-       * /home?token=abc123
-       *
-       * becomes:
-       *
-       * /home
-       */
-
-      window.history.replaceState(
-        {},
-        document.title,
-        pathname
-      )
+    // Wait until any sign-in code has been exchanged for a token.
+    if (!signInReady) {
+      return
     }
 
 
     // =======================================================
-    // GET JWT
+    // GET JWT (stored by consumeSignInCode, or from earlier)
     // =======================================================
 
     const token =
@@ -258,7 +308,7 @@ function App() {
 
     loadUser()
 
-  }, [pathname])
+  }, [pathname, signInReady])
 
 
   // =========================================================
@@ -323,6 +373,33 @@ function App() {
   // =========================================================
   // LOGIN PAGE
   // =========================================================
+
+  if (signInError) {
+
+    return (
+      <div className="dashboard-page">
+        <div className="dashboard-error">
+          <h2>Sign-in did not complete</h2>
+          <p>{signInError}</p>
+          <button onClick={() => (window.location.href = '/')}>
+            Back to Login
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!signInReady) {
+
+    return (
+      <div className="dashboard-page">
+        <div className="dashboard-loading">
+          <h2>Signing you in...</h2>
+        </div>
+      </div>
+    )
+  }
+
 
   if (pathname === '/') {
 

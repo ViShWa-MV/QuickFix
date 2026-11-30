@@ -41,6 +41,22 @@ function Onboarding() {
     }
 
 
+    // The pending token was stored by App after the sign-in code exchange.
+    const pendingToken =
+      localStorage.getItem('token')
+
+    if (!pendingToken) {
+
+      alert(
+        'Your sign-in has expired. Please sign in again.'
+      )
+
+      window.location.href = '/'
+
+      return
+    }
+
+
     try {
 
       const response =
@@ -51,21 +67,33 @@ function Onboarding() {
 
             headers: {
               'Content-Type':
-                'application/json'
+                'application/json',
+
+              // Sent explicitly, so it works even when the browser
+              // blocks cross-site cookies (Safari, strict privacy modes).
+              'Authorization':
+                `Bearer ${pendingToken}`
             },
-
-            /*
-             * Spring Security OAuth
-             * session cookie.
-             */
-
-            credentials: 'include',
 
             body: JSON.stringify({
               role: role
             })
           }
         )
+
+
+      if (response.status === 401) {
+
+        localStorage.removeItem('token')
+
+        alert(
+          'Your sign-in has expired. Please sign in again.'
+        )
+
+        window.location.href = '/'
+
+        return
+      }
 
 
       if (!response.ok) {
