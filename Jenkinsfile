@@ -23,6 +23,10 @@ pipeline {
     // Variables available to every stage.
     environment {
         MAVEN_OPTS = '-Xmx1g'         // keep Maven's memory bounded on the agent
+        // The container runs as the Jenkins host user, which has no writable
+        // home folder. mvnw would put its cache in ~/.m2 and fail, so point
+        // the cache at the workspace, which Jenkins mounts read-write.
+        MAVEN_USER_HOME = "${WORKSPACE}/.m2"
     }
 
     stages {
