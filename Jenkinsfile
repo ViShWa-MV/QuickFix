@@ -77,8 +77,10 @@ pipeline {
             // 'when' decides whether the stage runs at all.
             // Here it runs only on the main branch, to keep feature builds fast.
             when {
-                // An explicit comparison on the branch name. It is easier to
-                // read than the 'branch' shortcut and easy to test.
+                // beforeAgent true: check the condition BEFORE starting this
+                // stage's Docker agent. Without it, Jenkins starts the agent
+                // first, and a skipped stage still pays that cost (and can fail).
+                beforeAgent true
                 expression { env.BRANCH_NAME == 'main' }
             }
             // A stage can override the pipeline-level agent.
