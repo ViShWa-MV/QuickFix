@@ -22,11 +22,13 @@ pipeline {
 
     // Variables available to every stage.
     environment {
-        MAVEN_OPTS = '-Xmx1g'         // keep Maven's memory bounded on the agent
         // The container runs as the Jenkins host user, which has no writable
-        // home folder. mvnw would put its cache in ~/.m2 and fail, so point
-        // the cache at the workspace, which Jenkins mounts read-write.
+        // home folder, so Maven's defaults (~/.m2) fail. Both settings below
+        // point Maven at the workspace, which Jenkins mounts read-write:
+        //   MAVEN_USER_HOME  = where mvnw stores the Maven distribution
+        //   maven.repo.local = where downloaded dependencies are cached
         MAVEN_USER_HOME = "${WORKSPACE}/.m2"
+        MAVEN_OPTS = "-Xmx1g -Dmaven.repo.local=${WORKSPACE}/.m2/repository"
     }
 
     stages {
@@ -38,6 +40,14 @@ pipeline {
                 sh 'java -version'
                 sh 'uname -a'
                 echo "Build ${env.BUILD_NUMBER} on branch ${env.BRANCH_NAME}"
+            }
+        }
+
+        // Download Maven once, before the parallel stages. Otherwise the three
+        // builds race to install it into the same folder and collide.
+        stage('Fetch Maven') {
+            steps {
+                sh './mvnw -B -v'
             }
         }
 
