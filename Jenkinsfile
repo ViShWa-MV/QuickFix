@@ -77,7 +77,9 @@ pipeline {
             // 'when' decides whether the stage runs at all.
             // Here it runs only on the main branch, to keep feature builds fast.
             when {
-                branch 'main'
+                // An explicit comparison on the branch name. It is easier to
+                // read than the 'branch' shortcut and easy to test.
+                expression { env.BRANCH_NAME == 'main' }
             }
             // A stage can override the pipeline-level agent.
             // The JDK image has no npm, so this stage uses a Node image.
